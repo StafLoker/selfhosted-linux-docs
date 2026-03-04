@@ -17,3 +17,13 @@ media:
   label: Media
   permalink: /media
   description: Media servers and streaming
+
+os:
+  label: OS
+  permalink: /os
+  description: Operating system installation and configuration
+
+network:
+  label: Network
+  permalink: /network
+  description: Networking configuration and tools

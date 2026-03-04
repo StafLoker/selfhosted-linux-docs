@@ -1,6 +1,8 @@
 ---
 sidebar_position: 2
-tags: [snippets]
+sidebar_label: OS
+description: Handy Linux OS commands for system info, disk, processes, networking, and user management.
+tags: [snippets, os]
 last_update:
   date: 2026-03-04
   author: Stafloker

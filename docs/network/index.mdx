@@ -1,0 +1,140 @@
+---
+sidebar_position: 2
+sidebar_label: Network
+description: Configure your homelab network before installing the OS — LAN subnet, DHCP, static IPs, and IPv6 ULA.
+tags: [network]
+last_update:
+  date: 2026-03-04
+  author: Stafloker
+---
+
+# Network
+
+Configure the network **before** installing the OS on your server. Getting this right early avoids having to reconfigure things later.
+
+The example values used throughout this guide are:
+
+|                       | Value                 |
+| --------------------- | --------------------- |
+| **IPv4 subnet**       | `10.32.43.0/24`      |
+| **IPv6 subnet (ULA)** | `fd2f:cee2:7a09::/64` |
+| **Network interface** | `enp1s0`              |
+
+:::note
+Replace these values with your own wherever they appear in this guide.
+:::
+
+## 1. Find your router
+
+Your router's IP is usually the first host in your subnet. To find it:
+
+- Open the **Wi-Fi details** on any connected device — it shows the gateway IP, subnet mask, and DNS.
+- Or open a terminal: `ip route | grep default`
+
+Then open the router's web UI in a browser:
+
+```
+http://10.32.43.1
+```
+
+:::caution
+Always read your router manufacturer's documentation on how to access the admin panel. Default credentials are usually printed on the device label.
+:::
+
+## 2. Choose your subnet
+
+Most home routers default to `10.32.43.0/24` or `192.168.0.0/24`. That works fine, but there is a common VPN conflict:
+
+> If you connect via VPN to a network that uses the **same subnet** as your home network (e.g. a friend's house also uses `10.32.43.0/24`), your host cannot route packets correctly — it thinks the destination is local.
+
+To avoid this, use a less common private range:
+
+| Range            | Example subnet    |
+| ---------------- | ----------------- |
+| `10.0.0.0/8`     | `10.32.43.0/24`   |
+| `172.16.0.0/12`  | `172.16.64.0/24`  |
+| `192.168.0.0/16` | `192.168.27.0/24` |
+
+Pick one and set it in your router's **LAN / IPv4** settings.
+
+:::tip
+Document your network layout in [draw.io](https://draw.io) from the start. A simple diagram saves a lot of time when troubleshooting or expanding the homelab.
+:::
+
+![Example](network-diagram.png)
+
+## 3. Configure DHCP
+
+In your router's DHCP settings, reserve a block of addresses for **static IPs** (your servers, switches, APs) and leave the rest for dynamic leases.
+
+Example for `10.32.43.0/24`:
+
+| Range                          | Purpose               |
+| ------------------------------ | --------------------- |
+| `10.32.43.1`                  | Router (gateway)      |
+| `10.32.43.2 – 10.32.43.32`   | Static IPs (reserved) |
+| `10.32.43.33 – 10.32.43.254` | DHCP pool             |
+
+## 4. IPv6
+
+Modern devices (especially iPhones, Google Pixels, and other Apple/Android devices) **prefer IPv6 over IPv4**. If IPv6 is not configured in your network, this causes connectivity issues for those devices.
+
+There are two options: disable IPv6 entirely, or configure **ULA** (Unique Local Addresses — the IPv6 equivalent of private RFC1918 ranges).
+
+Link-local addresses (`fe80::/10`) are not suitable for homelab use. You need a proper ULA prefix.
+
+### 4.1 Generate a ULA prefix
+
+Use a ULA generator such as [unique-local-ipv6.com](https://www.unique-local-ipv6.com/) to get a unique `/48` or `/64` prefix. Example: `fd2f:cee2:7a09::/64`.
+
+### 4.2 Option A — Configure ULA in the router
+
+Look for **IPv6 / Static prefix / RA (Router Advertisement)** in your router's settings. Set:
+
+- **Mode**: Router Advertisement (RA) — preferred over DHCPv6, which has poor client support
+- **Prefix**: your generated ULA (e.g. `fd2f:cee2:7a09::/64`)
+
+### 4.3 Option B — Configure RA on the server (radvd)
+
+If your router does not support IPv6 prefix configuration, you can run `radvd` on your Linux server to advertise the prefix.
+
+:::note
+Do this **after** completing [OS installation](docs/os/index.mdx).
+:::
+
+Install radvd:
+
+```bash
+sudo apt install radvd -y
+```
+
+Create the configuration:
+
+```bash
+sudo vim /etc/radvd.conf
+```
+
+```conf title="/etc/radvd.conf"
+interface enp1s0 {
+    AdvSendAdvert on;
+    MinRtrAdvInterval 3;
+    MaxRtrAdvInterval 10;
+
+    prefix fd2f:cee2:7a09::/64 {
+        AdvOnLink on;
+        AdvAutonomous on;
+        AdvRouterAddr off;
+    };
+
+    RDNSS fd2f:cee2:7a09::1 {
+        AdvRDNSSLifetime 200;
+    };
+};
+```
+
+Apply and start:
+
+```bash
+sudo systemctl enable --now radvd
+sudo systemctl status radvd
+```

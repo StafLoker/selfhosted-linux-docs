@@ -1,5 +1,7 @@
 ---
 sidebar_position: 1
+sidebar_label: Introduction
+description: Index of command-line snippets and one-liners for Linux administration.
 tags: [snippets]
 last_update:
   date: 2026-03-04

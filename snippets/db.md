@@ -1,5 +1,7 @@
 ---
 sidebar_position: 3
+sidebar_label: Databases
+description: Quick commands for PostgreSQL, MySQL/MariaDB, and SQLite in a self-hosted environment.
 tags: [snippets]
 last_update:
   date: 2026-03-04

@@ -1,0 +1,62 @@
+---
+sidebar_position: 2
+sidebar_label: Installation
+description: Debian installation walkthrough — FQDN, disk partitioning, and software selection.
+tags: [os]
+last_update:
+  date: 2026-03-04
+  author: Stafloker
+---
+
+# Installation
+
+Boot from the Debian ISO and follow the installer. A few key screens to pay attention to:
+
+## Domain name (FQDN)
+
+If you own a domain, enter it here (e.g. `domain.tld`). Otherwise leave it blank or skip.
+
+![FQDN prompt during Debian install](domain.png)
+
+FQDN: `hostname` + `domain.tld` = `hostname.domain.tld`
+
+## Disk partitioning
+
+:::tip
+Stick with **ext4** for all partitions. It covers the vast majority of homelab use cases reliably. Filesystems like ZFS or Btrfs have specific purposes (snapshots, RAID, deduplication) that add complexity and, in a homelab context, are more likely to cause problems than to solve them.
+:::
+
+You need at minimum a boot partition and a root partition. Recommended layout:
+
+| Partition | Type                              | Filesystem | Size         |
+| --------- | --------------------------------- | ---------- | ------------ |
+| 1         | Boot                              | EFI        | 512 MB       |
+| 2         | Swap _(optional but recommended)_ | swap       | 2–4 GB       |
+| 3         | Root `/`                          | ext4       | Rest of disk |
+
+:::tip
+There is no benefit to separating `/var`, `/etc`, or `/home` into their own partitions in a server context. Keep it simple.
+:::
+
+If you have a **secondary disk** for persistent data, you can partition it now or after installation via CLI:
+
+| Partition | Mount point | Filesystem | Size      |
+| --------- | ----------- | ---------- | --------- |
+| 4         | `/data`     | ext4       | Full disk |
+
+See [RedHat's partition recommendations](https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/6/html/installation_guide/s2-diskpartrecommend-x86#idm140338572092112) for further reference.
+
+Example of a finished partition layout:
+
+![Partition layout example](partitions.png)
+
+## Software selection
+
+When the installer asks what to install, select **only**:
+
+- SSH server
+- Standard system utilities
+
+Do not install a desktop environment or web server.
+
+![Software selection screen](select.png)

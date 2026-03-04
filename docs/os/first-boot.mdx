@@ -1,0 +1,235 @@
+---
+sidebar_position: 3
+sidebar_label: First Boot
+description: Post-install server setup — static IP, SSH hardening, sudo, firewall, disks, and log rotation.
+tags: [os]
+last_update:
+  date: 2026-03-04
+  author: Stafloker
+---
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+# First Boot
+
+The example values used throughout this guide are:
+
+|                       | Value                 |
+| --------------------- | --------------------- |
+| **IPv4 subnet**       | `10.32.43.0/24`       |
+| **IPv6 subnet (ULA)** | `fd2f:cee2:7a09::/64` |
+| **Server IPv4**       | `10.32.43.7`          |
+| **Server IPv6**       | `fd2f:cee2:7a09::7`   |
+| **Gateway**           | `10.32.43.1`          |
+| **Network interface** | `enp1s0`              |
+| **Sudo user**         | `youruser`            |
+
+:::note
+Replace these values with your own wherever they appear in this guide.
+:::
+
+:::warning
+Do **not** disconnect the keyboard from the server until you have configured the firewall and verified SSH access from another machine. If you make a mistake in the firewall rules, you need physical access to fix it.
+:::
+
+:::tip
+This entire step is easier to run as **root** (`su -`). Configuring essential things like networking and the firewall is one of the few cases where working directly as root makes sense. Once first boot is done and sudo is set up, go back to your regular user and use `sudo <command>` for everything else.
+:::
+
+## 1. Install essential tools
+
+```bash
+apt install vim sudo -y
+```
+
+## 2. Configure a static IP
+
+```bash
+vim /etc/network/interfaces
+```
+
+```conf title="/etc/network/interfaces"
+# Loopback
+auto lo
+iface lo inet loopback
+
+# IPv4 — static
+iface enp1s0 inet static
+  address 10.32.43.7
+  netmask 255.255.255.0
+  gateway 10.32.43.1
+
+# IPv6 — static
+iface enp1s0 inet6 static
+  address fd2f:cee2:7a09::7
+  netmask 64
+
+# Bring up interface on hotplug
+allow-hotplug enp1s0
+```
+
+```bash
+systemctl restart networking
+```
+
+## 3. SSH hardening
+
+From your **personal machine**, generate a key and copy it to the server:
+
+```bash
+ssh-keygen -t ed25519  -f ~/.ssh/id_ed25519_homelab -C "homelab"
+ssh-copy-id youruser@10.32.43.7
+```
+
+Add a convenient alias to your SSH config:
+
+```conf title="~/.ssh/config"
+Host myserver
+    User youruser
+    HostName 10.32.43.7
+    Port 22
+    IdentityFile ~/.ssh/id_ed25519_homelab
+```
+
+On the **server**, harden the SSH daemon:
+
+```bash
+vim /etc/ssh/sshd_config.d/hardening.conf
+```
+
+```conf title="/etc/ssh/sshd_config.d/hardening.conf"
+PermitRootLogin no
+PubkeyAuthentication yes
+PasswordAuthentication no
+```
+
+```bash
+systemctl restart sshd
+systemctl status sshd
+```
+
+:::danger
+Before closing your current session, open a **new SSH session** to verify login still works with the new config. If something is wrong, you will still have the current session open to fix it.
+:::
+
+## 4. sudo
+
+```bash
+/usr/sbin/usermod -aG sudo youruser
+```
+
+If `usermod` is not found, add `/usr/sbin` to your PATH:
+
+```bash
+echo 'export PATH=$PATH:/usr/sbin' >> ~/.bashrc
+source ~/.bashrc
+```
+
+## 5. Firewall (iptables)
+
+```bash
+apt install iptables iptables-persistent -y
+```
+
+<Tabs>
+<TabItem value="ipv4" label="IPv4">
+
+```bash
+# Allow loopback
+iptables -A INPUT -i lo -j ACCEPT
+
+# Allow established connections
+iptables -A INPUT -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+
+# Allow SSH from local network only
+iptables -A INPUT -p tcp -s 10.32.43.0/24 --dport 22 -j ACCEPT
+
+# Allow ping from local network
+iptables -A INPUT -p icmp --icmp-type echo-request -s 10.32.43.0/24 -j ACCEPT
+
+# Default policies
+iptables -P INPUT DROP
+iptables -P FORWARD DROP
+iptables -P OUTPUT ACCEPT
+
+# Persist rules
+iptables-save > /etc/iptables/rules.v4
+```
+
+</TabItem>
+<TabItem value="ipv6" label="IPv6">
+
+```bash
+# Allow loopback
+ip6tables -A INPUT -i lo -j ACCEPT
+
+# Allow established connections
+ip6tables -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+
+# Allow ICMPv6 from local network
+ip6tables -A INPUT -p icmpv6 -s fd2f:cee2:7a09::/64 -j ACCEPT
+
+# Allow SSH from local network
+ip6tables -A INPUT -p tcp -s fd2f:cee2:7a09::/64 --dport 22 -j ACCEPT
+
+# Default policies
+ip6tables -P INPUT DROP
+ip6tables -P FORWARD DROP
+ip6tables -P OUTPUT ACCEPT
+
+# Persist rules
+ip6tables-save > /etc/iptables/rules.v6
+```
+
+</TabItem>
+</Tabs>
+
+## 6. Disks (fstab)
+
+If you have additional disks, mount them via `/etc/fstab`. Use `blkid` to find UUIDs:
+
+```bash
+blkid
+```
+
+```bash
+sudo vim /etc/fstab
+```
+
+```conf title="/etc/fstab"
+# <file system>                           <mount>     <type>  <options>               <dump>  <pass>
+UUID=6ea39a2e-224d-409e-8271-2d58f90a325b /           ext4    errors=remount-ro       0       1
+UUID=33F3-6204                            /boot/efi   vfat    umask=0077              0       1
+UUID=aebe8ea2-62f1-48ce-bd43-98e88c8e5596 none        swap    sw                      0       0
+
+# Secondary data disk — nofail so boot continues if disk is absent
+UUID=6e28d9c9-5e6c-4717-83c2-046a5e7ac0c4 /data       ext4    defaults,nofail         0       2
+```
+
+:::tip
+Add `nofail` for any external or secondary disks. Without it, the server will fail to boot if that disk is missing or disconnected.
+:::
+
+```bash
+sudo systemctl daemon-reload
+```
+
+## 7. Log rotation
+
+Prevent journal logs from growing indefinitely:
+
+```bash
+sudo crontab -e
+```
+
+```cron
+@monthly /usr/bin/journalctl --vacuum-time=30d
+```
+
+## 8. MOTD
+
+The MOTD (Message of the Day) is displayed every time you log into the server over SSH. A well-configured MOTD gives you a quick overview of the system state — hostname, uptime, CPU, memory, disk usage, and pending updates — without having to run any commands manually.
+
+I maintain a set of custom MOTD scripts with a clean output. Installation instructions are available at [StafLoker/linux-utils — motd](https://github.com/StafLoker/linux-utils/tree/main/motd).
+
