@@ -1,19 +1,19 @@
-facebook:
-  label: Facebook
-  permalink: /facebook
-  description: Facebook tag description
+snippets:
+  label: Snippets
+  permalink: /snippets
+  description: Useful command snippets and one-liners
 
-hello:
-  label: Hello
-  permalink: /hello
-  description: Hello tag description
+auth:
+  label: Auth
+  permalink: /auth
+  description: Authentication and authorization setups
 
-docusaurus:
-  label: Docusaurus
-  permalink: /docusaurus
-  description: Docusaurus tag description
+backups:
+  label: Backups
+  permalink: /backups
+  description: Backup strategies and tools
 
-hola:
-  label: Hola
-  permalink: /hola
-  description: Hola tag description
+media:
+  label: Media
+  permalink: /media
+  description: Media servers and streaming
