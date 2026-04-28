@@ -23,7 +23,7 @@ FQDN: `hostname` + `domain.tld` = `hostname.domain.tld`
 ## Disk partitioning
 
 :::tip
-Stick with **ext4** for all partitions. It covers the vast majority of homelab use cases reliably. Filesystems like ZFS or Btrfs have specific purposes (snapshots, RAID, deduplication) that add complexity and, in a homelab context, are more likely to cause problems than to solve them.
+Stick with **ext4** for all partitions. It covers the vast majority of homelab use cases reliably. Filesystems like ZFS or Btrfs have specific purposes (snapshots, RAID, deduplication) that add complexity and, in a homelab context, are more likely to cause headaches than to solve them.
 :::
 
 You need at minimum a boot partition and a root partition. Recommended layout:
@@ -60,3 +60,17 @@ When the installer asks what to install, select **only**:
 Do not install a desktop environment or web server.
 
 ![Software selection screen](select.png)
+
+## Auto power-on
+
+Unlike a data center, a homelab is subject to unexpected power outages. When power is restored, the server will not turn on automatically by default — you have to press the power button manually. If you are away from home, this is a problem.
+
+The simplest solution is to configure the BIOS to restore power automatically after an outage. This is distinct from Wake-on-LAN and requires no network access.
+
+In your BIOS, navigate to **Chipset** → **State After G3**, and set the value to **S0 State**.
+
+![BIOS State After G3 setting](auto-power-on.jpeg)
+
+:::note
+The exact menu path varies by motherboard. Look for terms like "AC Power Recovery", "Restore on AC Power Loss", or "After Power Loss" — the setting is the same concept under different names.
+:::
