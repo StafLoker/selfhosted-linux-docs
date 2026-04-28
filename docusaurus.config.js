@@ -127,7 +127,7 @@ const config = {
             ],
           },
         ],
-        copyright: `Copyright © ${new Date().getFullYear()} Stafloker. Built with Docusaurus.`,
+        copyright: `Copyright © ${new Date().getFullYear()} Stafloker. Made with &hearts;`,
       },
       prism: {
         theme: prismThemes.github,
