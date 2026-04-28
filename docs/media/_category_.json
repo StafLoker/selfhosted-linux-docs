@@ -1,0 +1,8 @@
+{
+  "label": "Media",
+  "position": 10,
+  "link": {
+    "type": "doc",
+    "id": "media/index"
+  }
+}
